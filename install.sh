@@ -5,10 +5,8 @@ APP_NAME="AntigravityTokenMonitor"
 BUILD_APP="build/${APP_NAME}.app"
 TARGET_DIR="/Applications"
 
-if [ ! -d "$BUILD_APP" ]; then
-    echo "⚙️ Building application..."
-    ./build.sh
-fi
+echo "⚙️ Building application..."
+./build.sh
 
 echo "📦 Installing ${APP_NAME}.app to ${TARGET_DIR}..."
 # Stop existing instance if running

@@ -45,6 +45,5 @@ cd /Users/nutcracker/Myapp/agvtoken
 ## 🔒 隐私与原理
 
 - 纯本地运行，不上传任何数据到第三方服务器。
-- 通过访问本地自动分配的 `127.0.0.1:<port>` Antigravity LanguageServer ConnectRPC API 获得最新使用数据。
-- 5h 模型额度来自 `GetUserStatus`；Gemini、Claude and GPT 的 weekly/5h 聚合额度来自 `RetrieveUserQuotaSummary`。
-- 扫描本地 `~/.gemini/antigravity/brain/` 下的对话 log 实时精准统计 Token。
+- 优先通过本地 `agy --log-file /dev/null usage --json` 获取 Gemini、Claude and GPT 的 weekly/5h 聚合额度与重置时间，并保留旧版 Language Server ConnectRPC 接口作为兼容回退。
+- 扫描本地 `~/.gemini/antigravity/brain/` 与 `~/.gemini/antigravity-cli/brain/` 下的对话 log 统计 Token。

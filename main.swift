@@ -70,9 +70,16 @@ final class QuotaBucketRowView: NSView {
         detailLabel.font = NSFont.systemFont(ofSize: 10)
         detailLabel.textColor = .secondaryLabelColor
         detailLabel.lineBreakMode = .byTruncatingTail
-        let countdown = AntigravityFetcher.countdown(to: AntigravityFetcher.parseISODate(bucket.resetTime))
-        let absolute = AntigravityFetcher.absoluteResetTime(bucket.resetTime)
-        detailLabel.stringValue = "将在 \(countdown) 后重置 · \(absolute)"
+        let resetDate = AntigravityFetcher.parseISODate(bucket.resetTime)
+        if AntigravityFetcher.isValidResetDate(resetDate) {
+            let countdown = AntigravityFetcher.countdown(to: resetDate)
+            let absolute = AntigravityFetcher.absoluteResetTime(bucket.resetTime)
+            detailLabel.stringValue = "将在 \(countdown) 后重置 · \(absolute)"
+        } else if (bucket.remainingFraction ?? 0) >= 0.999 {
+            detailLabel.stringValue = "当前满额 · 尚未触发重置"
+        } else {
+            detailLabel.stringValue = "重置时间未知"
+        }
 
         let textStack = NSStackView(views: [titleLabel, detailLabel])
         textStack.orientation = .vertical
@@ -123,6 +130,9 @@ final class QuotaGroupCardView: NSView {
         let subtitle = NSTextField(labelWithString: "Models share these limits")
         subtitle.font = NSFont.systemFont(ofSize: 9)
         subtitle.textColor = .secondaryLabelColor
+        if let desc = group.description, !desc.isEmpty {
+            subtitle.toolTip = desc
+        }
 
         let header = NSStackView(views: [title, subtitle])
         header.orientation = .vertical
@@ -270,8 +280,8 @@ final class QuotaDashboardViewController: NSViewController {
         cardsStack.arrangedSubviews.forEach { cardsStack.removeArrangedSubview($0); $0.removeFromSuperview() }
 
         if let data = currentData {
-            accountLabel.stringValue = "订阅：\(data.userTierName)"
-            updatedLabel.stringValue = "数据来源：Antigravity Language Server · \(timeString(Date()))"
+            accountLabel.stringValue = data.userTierName.isEmpty ? "状态：已连接" : "订阅：\(data.userTierName)"
+            updatedLabel.stringValue = "数据来源：\(data.sourceName) · \(timeString(Date()))"
             statusLabel.stringValue = pendingError.map { "最近一次刷新失败：\($0)" } ?? "每 30 秒自动刷新"
             statusLabel.textColor = pendingError == nil ? .secondaryLabelColor : .systemOrange
 
@@ -282,7 +292,7 @@ final class QuotaDashboardViewController: NSViewController {
             }
         } else {
             accountLabel.stringValue = "尚未获取到额度数据"
-            updatedLabel.stringValue = "数据来源：Antigravity Language Server"
+            updatedLabel.stringValue = "数据来源：agy CLI / Antigravity"
             statusLabel.stringValue = pendingRefreshing ? "正在连接 Antigravity…" : (pendingError ?? "点击刷新获取数据")
             statusLabel.textColor = pendingError == nil ? .secondaryLabelColor : .systemOrange
         }
@@ -417,11 +427,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusItem(data: ParsedUsageData) {
         let geminiGroup = data.quotaGroups.first { ($0.displayName ?? "").lowercased().contains("gemini") }
+            ?? data.quotaGroups.first
         let fiveHour = geminiGroup?.buckets?.first { $0.window == "5h" }
+            ?? geminiGroup?.buckets?.first
         let remaining = fiveHour?.remainingPercentage ?? data.remainingPercentage
-        let countdown = AntigravityFetcher.countdown(to: AntigravityFetcher.parseISODate(fiveHour?.resetTime))
-        statusItem.button?.title = String(format: "%.0f%% · %@", remaining, countdown)
-        statusItem.button?.toolTip = String(format: "Gemini 5 小时余量 %.1f%% · %@ 后重置", remaining, countdown)
+        let resetDate = AntigravityFetcher.parseISODate(fiveHour?.resetTime)
+        if AntigravityFetcher.isValidResetDate(resetDate) {
+            let countdown = AntigravityFetcher.countdown(to: resetDate)
+            statusItem.button?.title = String(format: "%.0f%% · %@", remaining, countdown)
+            statusItem.button?.toolTip = String(format: "Gemini 5 小时余量 %.1f%% · %@ 后重置", remaining, countdown)
+        } else {
+            statusItem.button?.title = String(format: "%.0f%%", remaining)
+            statusItem.button?.toolTip = String(format: "Gemini 5 小时余量 %.1f%%", remaining)
+        }
     }
 
     private func setLaunchAtLogin(enabled: Bool) {
